@@ -1,0 +1,271 @@
+:root {
+  --bg: #120b08;
+  --ink: #f3e9df;
+  --dim: #b39f8f;
+  --hot: #ff8a2a;
+  --hot2: #ffc163;
+  --cool: #6fd6e8;
+  --good: #8be07a;
+  --bad: #ff5a4a;
+  --panel: rgba(26, 17, 13, 0.94);
+  --line: rgba(255, 190, 130, 0.18);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #070403;
+  color: var(--ink);
+  font: 16px/1.4 Archivo, system-ui, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#wrap {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 540px;
+  height: 960px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#cv {
+  position: absolute;
+  inset: 0;
+  width: 540px;
+  height: 960px;
+}
+
+#ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#ui > * { pointer-events: auto; }
+#ui .pass { pointer-events: none; }
+#ui .pass > * { pointer-events: auto; }
+
+h1, h2, h3, .title {
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-weight: 400;
+  margin: 0;
+  line-height: 1.05;
+}
+
+button {
+  font: 600 17px Archivo, sans-serif;
+  color: var(--ink);
+  background: #3a2418;
+  border: 2px solid #6b4128;
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: transform .08s, background .15s;
+}
+button:hover { background: #4a2e1e; }
+button:active { transform: scale(.96); }
+button:focus-visible { outline: 3px solid var(--hot2); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: default; transform: none; }
+button.go {
+  background: linear-gradient(#ff9a3c, #e2621a);
+  border-color: #ffb36b;
+  color: #1c0d05;
+  font-family: "Archivo Black", sans-serif;
+  font-weight: 400;
+  letter-spacing: .02em;
+}
+button.go:hover { background: linear-gradient(#ffac58, #ee7126); }
+button.ghost { background: transparent; border-color: var(--line); }
+button.sel { border-color: var(--hot); background: #5a321b; box-shadow: 0 0 0 2px rgba(255,138,42,.35) inset; }
+
+input[type=range] {
+  width: 100%;
+  accent-color: var(--hot);
+  height: 32px;
+}
+input[type=text] {
+  font: 16px Archivo, sans-serif;
+  background: #1c120d;
+  color: var(--ink);
+  border: 2px solid #4b3020;
+  border-radius: 10px;
+  padding: 10px 12px;
+  width: 100%;
+}
+input[type=text]:focus { outline: none; border-color: var(--hot); }
+
+.panel {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 16px 18px;
+}
+
+.top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 14px 16px;
+}
+
+.row { display: flex; gap: 10px; align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+.grow { flex: 1; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.small { font-size: 13px; color: var(--dim); }
+.muted { color: var(--dim); }
+.hot { color: var(--hot2); }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.cool { color: var(--cool); }
+
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 14px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.chip {
+  background: rgba(0,0,0,.45);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.scroll-y {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.scroll-y::-webkit-scrollbar { width: 6px; }
+.scroll-y::-webkit-scrollbar-thumb { background: #5a3a28; border-radius: 3px; }
+
+.card {
+  background: #22160f;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.card.sel { border-color: var(--hot); }
+
+.tabs { display: flex; gap: 6px; }
+.tabs button { flex: 1; min-height: 42px; font-size: 15px; padding: 6px 4px; border-radius: 10px; }
+
+.opt {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  line-height: 1.15;
+}
+.opt .small { display: block; font-size: 12px; }
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  vertical-align: -2px;
+  margin-right: 6px;
+  border: 1px solid rgba(255,255,255,.25);
+}
+
+.bar {
+  height: 8px;
+  background: #2b1d15;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e2621a, #ffc163);
+  border-radius: 4px;
+}
+
+.stat { display: grid; grid-template-columns: 86px minmax(0,1fr) 30px; gap: 8px; align-items: center; font-size: 13px; }
+.stat b { text-align: right; font-weight: 800; }
+
+.req { font-size: 14px; display: flex; gap: 6px; align-items: baseline; }
+.req::before { content: "\25CB"; color: var(--dim); }
+.req.ok::before { content: "\2714"; color: var(--good); }
+.req.no::before { content: "\2716"; color: var(--bad); }
+
+.modal {
+  position: absolute;
+  inset: 0;
+  background: rgba(5,3,2,.72);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.modal > .card { width: 100%; max-height: 86%; display: flex; flex-direction: column; gap: 12px; }
+
+#toast {
+  position: absolute;
+  left: 50%;
+  top: 70px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  z-index: 10;
+}
+#toast div {
+  background: rgba(20,12,8,.92);
+  border: 1px solid var(--hot);
+  color: var(--ink);
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  animation: toast 2.4s forwards;
+  white-space: nowrap;
+}
+@keyframes toast {
+  0% { opacity: 0; transform: translateY(-8px); }
+  10%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #toast div { animation-duration: 3s; }
+  button { transition: none; }
+}
