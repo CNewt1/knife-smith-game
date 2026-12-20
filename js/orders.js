@@ -1,4 +1,4 @@
-import { CUSTOMERS, STAT_NAMES, STEELS } from './data.js';
+import { CUSTOMERS, FINISHES, GRINDS, GUARD_STYLES, HANDLES, HANDLE_SHAPES, METALS, PATTERNS, STAT_NAMES, STEELS } from './data.js';
 import { clamp, lerp, pick, rand, randi } from './game.js';
 import { byId } from './knife.js';
 
@@ -23,7 +23,7 @@ export function makeOrder(save) {
   if (w.minThick) req.push({ type: 'minThick', v: w.minThick });
   if (w.dam) req.push({ type: 'dam' });
   if (w.guard) req.push({ type: 'guard' });
-  const likes = c.likes.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+  const likes = pickLikes(c.likes.slice().sort(() => Math.random() - 0.5));
   const budget = Math.round(lerp(c.budget[0], c.budget[1], clamp(tier + rand(-0.15, 0.25), 0, 1)) / 10) * 10;
   return {
     id: save.nextId++,
@@ -38,7 +38,27 @@ export function makeOrder(save) {
   };
 }
 
+const LIKE_GROUPS = [STEELS, PATTERNS, GRINDS, FINISHES, GUARD_STYLES, METALS, HANDLE_SHAPES, HANDLES];
+
+function likeGroup(id) {
+  return LIKE_GROUPS.findIndex(g => g.some(x => x.id === id));
+}
+
+function pickLikes(list) {
+  const out = [];
+  const used = new Set();
+  for (const l of list) {
+    const g = likeGroup(l);
+    if (used.has(g)) continue;
+    used.add(g);
+    out.push(l);
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
 export function refreshBoard(save) {
+  for (const o of save.orders) o.likes = pickLikes(o.likes);
   save.orders = save.orders.filter(o => o.expires >= save.day || o.taken);
   while (save.orders.length < 3) save.orders.push(makeOrder(save));
 }
