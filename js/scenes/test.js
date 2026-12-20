@@ -1,5 +1,5 @@
 import { G, W, H, mount, clamp, rand, pick } from '../game.js';
-import { wall, floor, caption, counter, hint } from '../draw.js';
+import { scene, floor, caption, counter, hint } from '../draw.js';
 import { chunk, popText, sparks } from '../fx.js';
 import { sfx } from '../audio.js';
 import { drawStageBar, nextStage } from '../job.js';
@@ -139,19 +139,38 @@ export default {
     trail = trail.filter(p => G.time - p.t < 0.15);
   },
   draw(ctx) {
-    wall(ctx, 0.4, W / 2, 500);
+    scene(ctx, { glow: 0.5, lx: W / 2, ly: 500, col: [255, 170, 100], windowAt: [40, 220, 86, 116] });
+    floor(ctx, 860, W / 2, 0.4, [255, 170, 100]);
     for (const f of fruits) {
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(f.rot);
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 6;
+      const fg = ctx.createRadialGradient(-f.r * 0.35, -f.r * 0.4, f.r * 0.1, 0, 0, f.r);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.12, f.out);
+      fg.addColorStop(1, 'rgba(0,0,0,0.85)');
       ctx.fillStyle = f.out;
       ctx.beginPath();
       ctx.arc(0, 0, f.r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.beginPath();
-      ctx.arc(-f.r * 0.35, -f.r * 0.35, f.r * 0.3, 0, Math.PI * 2);
+      ctx.shadowColor = 'transparent';
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = fg;
       ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-f.r * 0.38, -f.r * 0.42, f.r * 0.22, f.r * 0.12, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+      if (f.name !== 'dragonfruit') {
+        ctx.fillStyle = '#5a8a2a';
+        ctx.beginPath();
+        ctx.ellipse(f.r * 0.25, -f.r * 0.95, f.r * 0.32, f.r * 0.12, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       if (f.name === 'dragonfruit') {
         ctx.fillStyle = '#7ad04a';
         for (let i = 0; i < 5; i++) {

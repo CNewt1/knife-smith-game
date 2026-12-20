@@ -1,5 +1,5 @@
 import { G, W, H, mount, clamp, lerp } from '../game.js';
-import { wall, floor, caption, counter, hint, roundRect } from '../draw.js';
+import { scene, floor, caption, counter, hint, roundRect, bevelBox, rivet, light, vignette } from '../draw.js';
 import { sparks, popText, shake, smoke } from '../fx.js';
 import { sfx } from '../audio.js';
 import { drawStageBar, nextStage } from '../job.js';
@@ -97,13 +97,26 @@ export default {
     }
   },
   draw(ctx) {
-    wall(ctx, 0.3, W / 2, 500);
-    floor(ctx, 800);
-    ctx.fillStyle = '#3a3c42';
-    roundRect(ctx, CX - 90, 690, 180, 110, 10);
-    ctx.fill();
-    ctx.fillStyle = '#26272b';
-    ctx.fillRect(CX - 110, 680, 220, 18);
+    scene(ctx, { glow: 0.45, lx: CX, ly: 420, col: [255, 170, 90], windowAt: [40, 220, 86, 116] });
+    floor(ctx, 820, CX, 0.45, [255, 170, 90]);
+    light(ctx, CX, 300, 280, [255, 220, 160], 0.12);
+    const vy = Math.min(700, GY + d.L * ppcm - 40);
+    bevelBox(ctx, CX - 120, vy + 100, 240, 120, [92, 58, 38], 6);
+    bevelBox(ctx, CX - 100, vy, 200, 70, [88, 92, 100], 6);
+    bevelBox(ctx, CX - 110, vy + 70, 220, 34, [60, 62, 68], 4, { shadow: false });
+    ctx.fillStyle = '#121214';
+    ctx.fillRect(CX - 6, vy, 12, 70);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(CX - 70, vy + 58);
+    ctx.lineTo(CX + 60, vy + 14);
+    ctx.stroke();
+    ctx.restore();
+    rivet(ctx, CX - 80, vy + 87, 4);
+    rivet(ctx, CX + 80, vy + 87, 4);
     const cur = steps[si];
     const handleOn = placed.handle;
     const dd = { ...d, pommel: !!placed.pommel };
@@ -160,6 +173,7 @@ export default {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    vignette(ctx, 0.5);
     const names = { guard: `${byId(METALS, d.guardMat).name} guard`, handle: `${byId(HANDLES, d.handleMat).name} handle`, pommel: 'Pommel cap', sand: 'Shape the handle' };
     caption(ctx, cur === 'sand' ? 'Shape the handle' : `Fit the ${cur || ''}`, names[cur] || '', '#6fd6e8', 100);
     if (cur === 'sand') {

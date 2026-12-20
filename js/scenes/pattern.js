@@ -1,5 +1,5 @@
 import { G, W, mount, clamp, lerp, toast } from '../game.js';
-import { wall, floor, caption, counter, heatColor, rgb, hint, roundRect } from '../draw.js';
+import { scene, floor, caption, counter, heatColor, rgb, hint, roundRect, hotMetal, bevelBox, tongs, vignette } from '../draw.js';
 import { sparks, shake, popText } from '../fx.js';
 import { sfx } from '../audio.js';
 import { drawStageBar, nextStage, addFlaw } from '../job.js';
@@ -193,16 +193,20 @@ export default {
   draw(ctx) {
     const j = G.job;
     const p = pat();
-    wall(ctx, 0.5 + (temp - 600) / 1500, W / 2, BCY);
-    floor(ctx, 520);
     const hc = heatColor(temp);
-    const k = clamp((temp - 500) / 500, 0, 1);
+    const hcol = hc.map(v => v | 0);
+    const gk = clamp((temp - 600) / 600, 0, 1);
+    scene(ctx, { glow: 0.3 + gk, lx: W / 2, ly: BCY, col: hcol });
+    floor(ctx, 520, W / 2, 0.3 + gk, hcol);
+    bevelBox(ctx, BX0 - 30, BCY + BH / 2 + 4, BX1 - BX0 + 60, 26, [96, 98, 104], 4);
+    bevelBox(ctx, BX0 - 10, BCY + BH / 2 + 30, BX1 - BX0 + 20, 40, [56, 58, 64], 4, { shadow: false });
+    tongs(ctx, BX0 + 4, BCY, -1, 70);
+    hotMetal(ctx, () => { ctx.beginPath(); ctx.roundRect(BX0, BCY - BH / 2, BX1 - BX0, BH, 6); }, temp, BX0, BCY - BH / 2, BX1, BCY + BH / 2);
     ctx.save();
     roundRect(ctx, BX0, BCY - BH / 2, BX1 - BX0, BH, 6);
     ctx.clip();
-    ctx.fillStyle = rgb([lerp(90, hc[0], k), lerp(90, hc[1], k), lerp(92, hc[2], k)]);
-    ctx.fillRect(BX0, BCY - BH / 2, BX1 - BX0, BH);
-    ctx.globalAlpha = 0.35;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.3;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     if (kind === 'twist') {
@@ -236,10 +240,12 @@ export default {
             ctx.stroke();
           }
         }
+        ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 0.8;
-        ctx.strokeStyle = '#1a0f0b';
+        ctx.strokeStyle = '#3a1a0b';
         ctx.strokeRect(BX0 + i * tw, BCY - BH / 2, tw, BH);
-        ctx.globalAlpha = 0.35;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.3;
         ctx.strokeStyle = '#ffffff';
       });
     } else {
@@ -288,6 +294,7 @@ export default {
       counter(ctx, `${(twistAcc / (Math.PI * 2)).toFixed(1)}`, 'Twists', 745);
     }
 
+    vignette(ctx, 0.5);
     const pc = previewCraft();
     if (kind === 'twist') pc.pat = { ...p, twist: Math.max(1, Math.round(twistAcc / (Math.PI * 2))) };
     const pg = geometry(j.d);

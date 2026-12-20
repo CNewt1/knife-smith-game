@@ -1,5 +1,5 @@
 import { G, W, H, mount, clamp, lerp, toast, go, esc } from '../game.js';
-import { wall, floor, caption, counter, heatColor, rgb, meter, hint, window_, roundRect } from '../draw.js';
+import { scene, floor, caption, counter, heatColor, rgb, meter, hint, roundRect, hotMetal, tongs, furnace, glassTank, glassFront, flame as fireShape, light, vignette, bevelBox, chrome } from '../draw.js';
 import { sparks, shake, popText, smoke, flame, bubbles } from '../fx.js';
 import { sfx, loop, loopParam } from '../audio.js';
 import { drawStageBar, nextStage, addFlaw } from '../job.js';
@@ -134,29 +134,22 @@ function temperColor(c) {
   return stops[stops.length - 1][1];
 }
 
-function drawVertical(ctx, cx, topY, look, tint, alpha = 1) {
+function drawVertical(ctx, cx, topY, look, tmp) {
   const p = profile(d, 72);
   ctx.save();
   ctx.translate(cx, topY);
   ctx.rotate(Math.PI / 2);
   const c0 = (p.top[0] + p.bot[0]) / 2;
-  ctx.fillStyle = '#4a4c50';
   const th = Math.min((p.top[0] - p.bot[0]) * 0.55, 2);
-  ctx.fillRect(-d.hl * 0.9 * ppcm, -(c0 + th / 2) * ppcm + c0 * ppcm, d.hl * 0.9 * ppcm, th * ppcm);
   ctx.translate(0, c0 * ppcm);
+  const tx = -d.hl * 0.9 * ppcm, ty = -(c0 + th / 2) * ppcm;
   if (look === 'hot') {
-    bladePath(ctx, p, 0, 0, ppcm);
-    ctx.fillStyle = rgb(tint);
-    ctx.shadowColor = rgb(tint);
-    ctx.shadowBlur = 30;
-    ctx.fill();
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < p.n; i++) { minY = Math.min(minY, -p.top[i] * ppcm); maxY = Math.max(maxY, -p.bot[i] * ppcm); }
+    hotMetal(ctx, () => { bladePath(ctx, p, 0, 0, ppcm); ctx.rect(tx, ty, -tx, th * ppcm); }, tmp, tx, minY, d.L * ppcm, maxY, { layers: s.kind === 'dam' ? 16 : 0 });
   } else {
+    chrome(ctx, tx, ty, -tx, th * ppcm, [80, 82, 88], false);
     drawBlade(ctx, d, G.job.craft, 0, 0, ppcm, 'raw');
-    if (tint) {
-      bladePath(ctx, p, 0, 0, ppcm);
-      ctx.fillStyle = rgb(tint, alpha);
-      ctx.fill();
-    }
   }
   ctx.restore();
 }
@@ -263,54 +256,55 @@ export default {
   draw(ctx) {
     const [lo, hi] = window2();
     if (phase === 'furnace' || phase === 'choose') {
-      wall(ctx, 0.4 + temp / 1600, W / 2, 500);
-      floor(ctx, 720);
-      window_(ctx, 30, 330, 80, 110);
-      ctx.fillStyle = '#2d2622';
-      roundRect(ctx, 60, 380, 420, 260, 18);
-      ctx.fill();
-      const ig = ctx.createRadialGradient(W / 2, 520, 10, W / 2, 520, 200);
-      const fc = heatColor(Math.max(500, temp + 100));
-      ig.addColorStop(0, rgb(fc));
-      ig.addColorStop(1, rgb(fc.map(v => v * 0.3)));
-      ctx.fillStyle = ig;
-      roundRect(ctx, 90, 420, 360, 180, 12);
-      ctx.fill();
+      const fc = heatColor(Math.max(600, temp + 120)).map(v => v | 0);
+      const gk = clamp((temp - 300) / 700, 0.2, 1);
+      scene(ctx, { glow: gk, lx: W / 2, ly: 470, col: fc, windowAt: [404, 610, 76, 96] });
+      floor(ctx, 790, W / 2, gk, fc);
+      const lv = G.save.up.forge;
+      furnace(ctx, 50, 380, 420, 180, temp, G.time, { flames: lv === 0 ? 'orange' : 'blue', power: holding ? 1 : 0.35 });
       const p = profile(d, 72);
-      const X = phase === 'choose' ? W / 2 - d.L * ppcm / 2 : W / 2 - d.L * ppcm / 2;
-      const Y = phase === 'choose' ? 300 : 520;
-      const hc = heatColor(temp);
-      ctx.save();
-      bladePath(ctx, p, X, Y, ppcm);
-      ctx.fillStyle = rgb(hc);
-      ctx.shadowColor = rgb(hc);
-      ctx.shadowBlur = 25;
-      ctx.fill();
-      ctx.restore();
+      const X = W / 2 - d.L * ppcm / 2;
+      const Y = phase === 'choose' ? 290 : 470;
+      let minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < p.n; i++) { minY = Math.min(minY, Y - p.top[i] * ppcm); maxY = Math.max(maxY, Y - p.bot[i] * ppcm); }
+      const c0 = (p.top[0] + p.bot[0]) / 2;
+      const th = Math.min((p.top[0] - p.bot[0]) * 0.55, 2);
+      const tx = X - d.hl * 0.9 * ppcm;
+      tongs(ctx, tx + 4, Y - c0 * ppcm, -1, 90);
+      hotMetal(ctx, () => { bladePath(ctx, p, X, Y, ppcm); ctx.rect(tx, Y - (c0 + th / 2) * ppcm, d.hl * 0.9 * ppcm + 2, th * ppcm); }, temp, tx, minY, X + d.L * ppcm, maxY, { layers: s.kind === 'dam' ? 16 : 0 });
+      vignette(ctx, 0.55);
       caption(ctx, phase === 'choose' ? 'Out of the fire' : 'Through the furnace', `Target ${lo} to ${hi}\u00B0C`, '#ffc163', 100);
       const k = v => clamp((v - 300) / (maxTemp() - 300 + 100), 0, 1);
-      meter(ctx, 492, 300, 18, 300, k(temp), [{ a: k(lo), b: k(hi), col: '#3f8a3a' }, { a: k(hi + 25), b: 1, col: '#7a2a1a' }], '#ffffff', true);
-      counter(ctx, `${Math.round(temp)}\u00B0C`, phase === 'furnace' ? `Soak ${Math.min(3, soak).toFixed(1)} of 3 s` : 'Cooling!', 790, temp >= lo && temp <= hi ? '#8be07a' : '#ffc163');
-      if (phase === 'furnace' && soak < 0.1) hint(ctx, 'Hold to fire the forge, let go to cool', 190);
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(60, 690, 420, 10);
+      meter(ctx, 508, 210, 16, 300, k(temp), [{ a: k(lo), b: k(hi), col: '#3f8a3a' }, { a: k(hi + 25), b: 1, col: '#7a2a1a' }], '#ffffff', true);
+      counter(ctx, `${Math.round(temp)}\u00B0C`, phase === 'furnace' ? `Soak ${Math.min(3, soak).toFixed(1)} of 3 s` : 'Cooling!', 690, temp >= lo && temp <= hi ? '#8be07a' : '#ffb347');
+      if (phase === 'furnace' && soak < 0.1) hint(ctx, 'Hold to fire the forge, let go to cool', 210);
+      ctx.fillStyle = '#120c0a';
+      roundRect(ctx, 150, 740, 240, 12, 6);
+      ctx.fill();
+      ctx.save();
+      ctx.shadowColor = '#8be07a';
+      ctx.shadowBlur = 10;
       ctx.fillStyle = '#8be07a';
-      ctx.fillRect(60, 690, 420 * clamp(soak / 3, 0, 1), 10);
+      roundRect(ctx, 150, 740, Math.max(12, 240 * clamp(soak / 3, 0, 1)), 12, 6);
+      ctx.fill();
+      ctx.restore();
     } else if (phase === 'quench' || phase === 'quenched') {
-      wall(ctx, 0.5, W / 2, 500);
-      floor(ctx, 800);
-      const tank = medium.id === 'water' || medium.id === 'brine' ? [60, 110, 150] : [150, 100, 30];
-      ctx.fillStyle = 'rgba(20,15,12,0.8)';
-      ctx.fillRect(W / 2 - 110, 330, 220, 470);
-      ctx.fillStyle = rgb(tank, 0.55);
-      ctx.fillRect(W / 2 - 104, 340, 208, 456);
-      const p = profile(d, 72);
-      const len = (d.L + d.hl * 0.9) * ppcm;
-      const topY = lerp(80, 360, drop) - (phase === 'quenched' ? 0 : 0);
-      const hc = heatColor(phase === 'quenched' ? 500 : temp);
+      const oil = !(medium.id === 'water' || medium.id === 'brine');
+      const liq = oil ? [190, 120, 30] : [50, 110, 180];
+      const hot = phase === 'quench';
+      const hc = heatColor(hot ? temp : 500).map(v => v | 0);
+      scene(ctx, { glow: hot ? 0.8 : 0.35, lx: W / 2, ly: 360, col: oil ? [255, 120, 40] : hc });
+      floor(ctx, 860, W / 2, 0.4, [255, 120, 40]);
+      const TX = W / 2 - 110, TY = 340, TW = 220, TH = 510;
+      glassTank(ctx, TX, TY, TW, TH, 0.97, liq);
+      const topY = lerp(70, 360, drop);
+      if (cracked || !hot) drawVertical(ctx, W / 2, topY + 40, 'raw');
+      else drawVertical(ctx, W / 2, topY, 'hot', temp);
       if (cracked) {
-        drawVertical(ctx, W / 2, topY + 40, 'raw');
+        ctx.save();
         ctx.strokeStyle = '#ff5a4a';
+        ctx.shadowColor = '#ff5a4a';
+        ctx.shadowBlur = 10;
         ctx.lineWidth = 3;
         ctx.beginPath();
         const cy = topY + 40 + (d.hl * 0.9 + d.L * 0.55) * ppcm;
@@ -319,45 +313,100 @@ export default {
         ctx.lineTo(W / 2 + 6, cy - 6);
         ctx.lineTo(W / 2 + 30, cy + 4);
         ctx.stroke();
-      } else if (phase === 'quenched') drawVertical(ctx, W / 2, topY + 40, 'raw');
-      else drawVertical(ctx, W / 2, topY, 'hot', hc);
-      ctx.strokeStyle = rgb(tank.map(v => Math.min(255, v + 80)));
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(W / 2 - 104, 340);
-      ctx.lineTo(W / 2 + 104, 340);
-      ctx.stroke();
-      caption(ctx, cracked ? 'It cracked' : phase === 'quenched' ? `Into ${medium.name.toLowerCase()}` : 'Quench it', cracked ? 'The steel could not take it' : phase === 'quenched' ? 'Hardened' : 'Hold to plunge', cracked ? '#ff5a4a' : '#ffc163', 100);
-      if (phase === 'quench') counter(ctx, `${airT.toFixed(1)} s`, 'Air time', 880, airT > 1.5 ? '#ff5a4a' : '#ffc163');
-    } else {
-      wall(ctx, 0.35, W / 2, 500);
-      floor(ctx, 760);
-      ctx.fillStyle = '#2b2b2e';
-      roundRect(ctx, 70, 300, 400, 320, 16);
-      ctx.fill();
-      ctx.fillStyle = '#121214';
-      roundRect(ctx, 95, 330, 350, 240, 10);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,120,40,0.4)';
-      ctx.fillRect(110, 545, 320, 6);
-      const p = profile(d, 72);
-      const X = W / 2 - d.L * ppcm / 2;
-      drawBlade(ctx, d, G.job.craft, X, 450, ppcm, 'raw');
-      const prog = phase === 'tempering' ? clamp(temperT / 2, 0, 1) : 0;
-      const tc = temperColor(lerp(175, temperC, prog));
+        ctx.restore();
+      }
       ctx.save();
-      bladePath(ctx, p, X, 450, ppcm);
-      ctx.fillStyle = rgb(tc, 0.55 * (phase === 'tempering' ? prog : 0.6));
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = rgb(liq);
+      ctx.fillRect(TX + 4, TY + TH * 0.03, TW - 8, TH * 0.97 - 4);
+      ctx.restore();
+      glassFront(ctx, TX, TY, TW, TH, 0.97, liq);
+      const fireK = oil ? (hot ? drop : clamp(1 - temperT, 0, 1)) : 0;
+      if (fireK > 0.05) {
+        for (let i = 0; i < 7; i++) fireShape(ctx, W / 2 - 75 + i * 25, TY + 18, 34, 70 + 40 * Math.sin(i * 1.7 + G.time * 3), G.time + i, fireK);
+        light(ctx, W / 2, TY, 260, [255, 120, 40], 0.4 * fireK);
+      }
+      vignette(ctx, 0.55);
+      caption(ctx, cracked ? 'It cracked' : !hot ? `Into ${medium.name.toLowerCase()}` : 'Quench it', cracked ? 'The steel could not take it' : !hot ? (oil ? 'It catches fire!' : 'Hardened') : 'Hold to plunge', cracked || (!hot && oil) ? '#ff5a4a' : '#ffc163', 100);
+      if (hot) counter(ctx, `${airT.toFixed(1)} s`, 'Air time', 885, airT > 1.5 ? '#ff5a4a' : '#ffb347');
+    } else {
+      scene(ctx, { glow: 0.45, lx: W / 2, ly: 450, col: [255, 140, 60], windowAt: [400, 180, 90, 110] });
+      floor(ctx, 700, W / 2, 0.4, [255, 140, 60]);
+      bevelBox(ctx, 60, 300, 420, 340, [70, 72, 78], 14);
+      bevelBox(ctx, 82, 322, 300, 230, [30, 31, 34], 10, { shadow: false });
+      const prog = phase === 'tempering' ? clamp(temperT / 2, 0, 1) : 0;
+      ctx.save();
+      roundRect(ctx, 92, 332, 280, 210, 8);
+      ctx.clip();
+      const og = ctx.createLinearGradient(0, 332, 0, 542);
+      og.addColorStop(0, `rgba(255,120,40,${0.15 + prog * 0.25})`);
+      og.addColorStop(1, `rgba(255,80,20,${0.3 + prog * 0.35})`);
+      ctx.fillStyle = og;
+      ctx.fillRect(92, 332, 280, 210);
+      ctx.strokeStyle = `rgba(255,140,60,${0.5 + prog * 0.5})`;
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(100, 500 + i * 8 - (i % 2) * 4);
+        for (let x = 100; x <= 364; x += 22) ctx.lineTo(x, 500 + i * 8 + ((x / 22) % 2 ? -4 : 4));
+        ctx.stroke();
+      }
+      const p = profile(d, 72);
+      const scale = Math.min(ppcm, 260 / d.L);
+      const X = 232 - d.L * scale / 2;
+      drawBlade(ctx, d, G.job.craft, X, 430, scale, 'raw');
+      const tc = temperColor(lerp(175, temperC, prog));
+      bladePath(ctx, p, X, 430, scale);
+      ctx.fillStyle = rgb(tc, phase === 'tempering' ? 0.55 * prog : 0.35);
+      ctx.fill();
+      const gl = ctx.createLinearGradient(92, 332, 372, 542);
+      gl.addColorStop(0, 'rgba(255,255,255,0.12)');
+      gl.addColorStop(0.3, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gl;
+      ctx.fillRect(92, 332, 280, 210);
+      ctx.restore();
+      for (let i = 0; i < 3; i++) {
+        const ky = 360 + i * 70;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 8;
+        const kg = ctx.createRadialGradient(430 - 6, ky - 6, 2, 430, ky, 22);
+        kg.addColorStop(0, '#b8bcc4');
+        kg.addColorStop(1, '#3a3c42');
+        ctx.fillStyle = kg;
+        ctx.beginPath();
+        ctx.arc(430, ky, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#1a1a1c';
+        ctx.lineWidth = 3;
+        const ang = -Math.PI / 2 + (i === 0 ? (temperC - 175) / 155 * 4 : i);
+        ctx.beginPath();
+        ctx.moveTo(430, ky);
+        ctx.lineTo(430 + Math.cos(ang) * 16, ky + Math.sin(ang) * 16);
+        ctx.stroke();
+      }
+      ctx.fillStyle = prog > 0 ? '#ff5a3a' : '#5a2a20';
+      ctx.shadowColor = '#ff5a3a';
+      ctx.shadowBlur = prog > 0 ? 12 : 0;
+      ctx.beginPath();
+      ctx.arc(430, 590, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      vignette(ctx, 0.5);
+      caption(ctx, 'Temper in the oven', 'Choose: hard or tough', '#6fd6e8', 100);
+      const sw = temperColor(temperC);
+      ctx.save();
+      ctx.shadowColor = rgb(sw);
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = rgb(sw);
+      roundRect(ctx, W / 2 - 70, 666, 140, 26, 13);
       ctx.fill();
       ctx.restore();
-      caption(ctx, 'Temper in the oven', `Choose: hard or tough`, '#6fd6e8', 100);
-      const sw = temperColor(temperC);
-      ctx.fillStyle = rgb(sw);
-      ctx.fillRect(W / 2 - 60, 650, 120, 28);
-      ctx.font = '600 14px Archivo, sans-serif';
+      ctx.font = '700 15px Archivo, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#cbb6a5';
-      ctx.fillText(`${temperName(temperC)} temper colour`, W / 2, 700);
+      ctx.fillStyle = '#e9d6c4';
+      ctx.fillText(`${temperName(temperC)} temper colour`, W / 2, 716);
     }
     drawStageBar(ctx);
   },

@@ -1,5 +1,5 @@
 import { G, W, H, go, mount, money, esc, clamp, toast, lerp } from '../game.js';
-import { wall, floor, caption, counter } from '../draw.js';
+import { scene, caption, counter } from '../draw.js';
 import { sparks } from '../fx.js';
 import { sfx } from '../audio.js';
 import { STAT_NAMES, SHOWCASE_SLOTS } from '../data.js';
@@ -144,7 +144,7 @@ export default {
     if (!cracked && t < 2.4 && Math.random() < dt * 10) sparks(W / 2 + (Math.random() - 0.5) * 300, 330, 3, { col: 'rgba(255,230,160,0.9)', g: 100, max: 200 });
   },
   draw(ctx) {
-    wall(ctx, 0.5, W / 2, 330);
+    scene(ctx, { glow: cracked ? 0.2 : 0.7, lx: W / 2, ly: 330, col: [255, 190, 110] });
     const cx = W / 2, cy = 330;
     ctx.save();
     ctx.translate(cx, cy);

@@ -1,12 +1,12 @@
 import { G, W, H, mount, clamp, lerp, toast } from '../game.js';
-import { wall, floor, caption, counter, rgb, hint, roundRect } from '../draw.js';
+import { scene, floor, caption, counter, rgb, hint, roundRect, chrome, rivet, bevelBox, tongs, light, vignette } from '../draw.js';
 import { sparks, popText, bubbles, smoke } from '../fx.js';
 import { sfx, loop, loopParam } from '../audio.js';
 import { drawStageBar, nextStage, addFlaw } from '../job.js';
 import { drawBlade, profile, bladePath, geometry } from '../knife.js';
 
 const N = 14;
-const BELT_X = 420, BY = 470;
+const BELT_X = 360, BY = 470;
 let g, h, burned, bx, ppcm, holding, dragX, dragBX, dunk, ui, done, doneBtn, beltT, over;
 
 function contactU() {
@@ -121,34 +121,87 @@ export default {
   },
   draw(ctx) {
     const d = G.job.d;
-    wall(ctx, 0.35, BELT_X, BY);
-    floor(ctx, 720);
-    ctx.fillStyle = '#2f3134';
-    ctx.fillRect(BELT_X + 30, 230, 14, 470);
-    ctx.fillStyle = '#9a2a1e';
-    ctx.fillRect(BELT_X - 6, 220, 36, 500);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    for (let y = -40; y < 520; y += 40) {
-      const yy = 220 + ((y + beltT) % 520 + 520) % 520;
-      if (yy < 720) ctx.fillRect(BELT_X - 6, yy, 36, 4);
+    const sparkK = holding && dunk <= 0 ? 1 : 0;
+    scene(ctx, { glow: 0.35 + sparkK * 0.4, lx: BELT_X, ly: BY, col: [255, 140, 60] });
+    floor(ctx, 760, 300, 0.35, [255, 140, 60]);
+    chrome(ctx, BELT_X + 50, 196, 14, 540, [90, 92, 98]);
+    chrome(ctx, BELT_X + 10, 196, 54, 12, [120, 122, 128], false);
+    for (const [wy, wr] of [[216, 24], [716, 28]]) {
+      const wg = ctx.createRadialGradient(BELT_X + 12 - 6, wy - 6, 2, BELT_X + 12, wy, wr);
+      wg.addColorStop(0, '#c8ccd4');
+      wg.addColorStop(0.6, '#6a6e76');
+      wg.addColorStop(1, '#2a2c30');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(BELT_X + 12, wy, wr, 0, Math.PI * 2);
+      ctx.fill();
+      rivet(ctx, BELT_X + 12, wy, 5);
     }
-    ctx.fillStyle = '#3a5a6a';
-    roundRect(ctx, BELT_X + 20, 640, 110, 70, 10);
+    const bg = ctx.createLinearGradient(BELT_X - 8, 0, BELT_X + 32, 0);
+    bg.addColorStop(0, '#5a140e');
+    bg.addColorStop(0.3, '#c43a26');
+    bg.addColorStop(0.55, '#e0503a');
+    bg.addColorStop(1, '#6a1a12');
+    ctx.fillStyle = bg;
+    ctx.fillRect(BELT_X - 8, 206, 40, 516);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < 516; y += 26) {
+      const yy = 206 + ((y + beltT) % 516 + 516) % 516;
+      ctx.fillRect(BELT_X - 8, yy, 40, 2);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillRect(BELT_X - 8, 230 + ((beltT * 0.5) % 470), 40, 3);
+    const mox = BELT_X + 40, moy = 640;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+    chrome(ctx, mox, moy, 120, 76, [40, 96, 140], false);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let i = 0; i < 12; i++) ctx.fillRect(mox + 6 + i * 9.5, moy + 4, 3, 68);
+    chrome(ctx, mox - 8, moy - 4, 12, 84, [150, 154, 162]);
+    chrome(ctx, mox + 116, moy - 4, 12, 84, [150, 154, 162]);
+    bevelBox(ctx, BELT_X - 60, 742, 240, 16, [70, 72, 78], 3);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 12;
+    const kx = 60, ky = 760;
+    const bk = ctx.createLinearGradient(kx, 0, kx + 130, 0);
+    bk.addColorStop(0, '#3a3e44');
+    bk.addColorStop(0.3, '#9a9ea6');
+    bk.addColorStop(0.5, '#6a6e76');
+    bk.addColorStop(1, '#2a2c30');
+    ctx.fillStyle = bk;
+    ctx.beginPath();
+    ctx.moveTo(kx, ky);
+    ctx.lineTo(kx + 130, ky);
+    ctx.lineTo(kx + 118, ky + 90);
+    ctx.lineTo(kx + 12, ky + 90);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#1e2a30';
-    ctx.fillRect(BELT_X - 30, 712, 160, 10);
-    ctx.fillStyle = 'rgba(40,70,100,0.75)';
-    ctx.fillRect(50, 720, 130, 80);
-    ctx.fillStyle = 'rgba(30,30,30,0.9)';
-    ctx.fillRect(46, 716, 138, 6);
+    ctx.restore();
+    ctx.fillStyle = '#3a7ab0';
+    ctx.beginPath();
+    ctx.ellipse(kx + 65, ky + 4, 63, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(200,230,255,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(kx + 50, ky + 2, 30, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2a2c30';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(kx + 65, ky, 66, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
 
     const by = dunk > 0 ? BY + Math.sin((1 - dunk / 0.8) * Math.PI) * 260 : BY;
     const bxx = dunk > 0 ? lerp(bx, 120 - d.L * ppcm / 2, Math.sin((1 - dunk / 0.8) * Math.PI)) : bx;
     const p = profile(d, 72);
     const c0 = (p.top[0] + p.bot[0]) / 2;
     const th = Math.min((p.top[0] - p.bot[0]) * 0.55, 2);
-    ctx.fillStyle = '#4a4c50';
-    ctx.fillRect(bxx - d.hl * 0.9 * ppcm, by - (c0 + th / 2) * ppcm, d.hl * 0.9 * ppcm, th * ppcm);
+    tongs(ctx, bxx - d.hl * 0.9 * ppcm + 4, by - c0 * ppcm, -1, 110);
+    chrome(ctx, bxx - d.hl * 0.9 * ppcm, by - (c0 + th / 2) * ppcm, d.hl * 0.9 * ppcm, th * ppcm, [80, 82, 88], false);
     drawBlade(ctx, d, { ...G.job.craft, etch: 0.15 }, bxx, by, ppcm, 'final');
     ctx.save();
     bladePath(ctx, p, bxx, by, ppcm);
@@ -170,10 +223,12 @@ export default {
     }
     ctx.restore();
 
+    if (sparkK) light(ctx, BELT_X, BY, 200, [255, 170, 80], 0.3);
+    vignette(ctx, 0.5);
     caption(ctx, 'Belt grinder', 'Scale off, shine on!', '#ffc163', 100);
     const mean = g.reduce((a, b) => a + Math.min(1, b), 0) / N;
     counter(ctx, `${Math.round(mean * 100)}%`, 'Bevel ground', 830);
-    const mx = 60, mw = 340, my = 200;
+    const mx = 40, mw = 270, my = 200;
     for (let i = 0; i < N; i++) {
       const x = mx + i * (mw / N);
       ctx.fillStyle = 'rgba(0,0,0,0.5)';

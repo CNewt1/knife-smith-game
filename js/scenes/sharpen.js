@@ -1,5 +1,5 @@
 import { G, W, clamp, lerp } from '../game.js';
-import { wall, floor, caption, counter, hint, roundRect } from '../draw.js';
+import { scene, floor, caption, counter, hint, roundRect, bevelBox, woodPlank, vignette } from '../draw.js';
 import { sparks, popText } from '../fx.js';
 import { sfx } from '../audio.js';
 import { drawStageBar, nextStage } from '../job.js';
@@ -140,22 +140,25 @@ export default {
     if (t >= endAt) finish();
   },
   draw(ctx) {
-    wall(ctx, 0.25, W / 2, 500);
-    floor(ctx, 720);
+    scene(ctx, { glow: 0.4, lx: W / 2, ly: SY - 60, col: [255, 180, 110] });
+    floor(ctx, 720, W / 2, 0.4, [255, 180, 110]);
     const ri = currentRound();
     const r = ROUNDS[ri];
-
-    ctx.fillStyle = '#4a3020';
-    roundRect(ctx, W / 2 - 200, SY + 10, 400, 40, 6);
-    ctx.fill();
+    woodPlank(ctx, W / 2 - 210, SY + 12, 420, 46, [110, 70, 44]);
     const fine = ri === 2;
-    const sg = ctx.createLinearGradient(0, SY - 10, 0, SY + 14);
-    sg.addColorStop(0, fine ? '#d8d2c8' : '#b65a3a');
-    sg.addColorStop(1, fine ? '#9a948a' : '#7a3a24');
-    ctx.fillStyle = sg;
-    roundRect(ctx, W / 2 - 170, SY - 10, 340, 26, 4);
-    ctx.fill();
-
+    const sc = fine ? [214, 208, 198] : ri === 1 ? [70, 110, 160] : [190, 92, 58];
+    bevelBox(ctx, W / 2 - 175, SY - 12, 350, 28, sc, 4);
+    ctx.save();
+    roundRect(ctx, W / 2 - 175, SY - 12, 350, 28, 4);
+    ctx.clip();
+    for (let i = 0; i < 90; i++) {
+      const sx = W / 2 - 175 + ((i * 97) % 350), sy = SY - 10 + ((i * 53) % 24);
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.15)';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.fillStyle = 'rgba(140,200,255,0.18)';
+    ctx.fillRect(W / 2 - 175, SY - 12, 350, 5);
+    ctx.restore();
     const p = profile(d, 8);
     const by = SY - 10 + p.bot[Math.floor(p.n / 2)] * ppcm;
     const span = 120;
@@ -219,6 +222,7 @@ export default {
       ctx.fill();
     }
 
+    vignette(ctx, 0.5);
     caption(ctx, r.label, r.sub, ri === 0 ? '#ffc163' : ri === 1 ? '#6fd6e8' : '#e9f4ff', 100);
     counter(ctx, combo > 1 ? `x${combo}` : `${Math.round(sharpK * 100)}%`, combo > 1 ? 'Combo' : 'Edge honed', 830);
     if (t < LEAD + 1.5) hint(ctx, 'Tap as each note hits the circle', 420);

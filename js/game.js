@@ -22,6 +22,7 @@ export function go(name, params = {}) {
   if (G.scene && G.scene.exit) G.scene.exit();
   G.ui.innerHTML = '';
   G.shake = 0;
+  if (G.onSceneChange) G.onSceneChange();
   G.sceneName = name;
   G.scene = G.scenes[name];
   if (G.scene.enter) G.scene.enter(params);

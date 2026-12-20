@@ -76,12 +76,21 @@ export function drawFx(ctx) {
   for (const p of parts) {
     const k = 1 - p.t / p.life;
     if (p.kind === 'spark') {
-      ctx.strokeStyle = p.col || `rgba(255,${180 + 60 * k | 0},${80 * k | 0},${k})`;
-      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const col = p.col || `rgba(255,${170 + 70 * k | 0},${60 + 80 * k | 0},${k})`;
+      ctx.strokeStyle = col;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025);
+      ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
       ctx.stroke();
+      ctx.fillStyle = p.col || `rgba(255,200,120,${0.35 * k})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     } else if (p.kind === 'bubble') {
       ctx.strokeStyle = p.col;
       ctx.globalAlpha = k;
@@ -96,6 +105,7 @@ export function drawFx(ctx) {
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.kind === 'flame') {
+      ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
       g.addColorStop(0, `rgba(255,230,140,${k})`);
       g.addColorStop(0.5, `rgba(255,120,30,${0.7 * k})`);
@@ -104,6 +114,7 @@ export function drawFx(ctx) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
     } else if (p.kind === 'chunk') {
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -117,11 +128,15 @@ export function drawFx(ctx) {
     ctx.globalAlpha = Math.min(1, k * 2);
     ctx.font = `${p.size}px "Archivo Black", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(10,5,3,0.9)';
     ctx.strokeText(p.text, p.x, p.y);
+    ctx.shadowColor = p.col;
+    ctx.shadowBlur = 14;
     ctx.fillStyle = p.col;
     ctx.fillText(p.text, p.x, p.y);
+    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   }
 }

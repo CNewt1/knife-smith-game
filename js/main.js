@@ -1,6 +1,6 @@
 import { G, W, H, go } from './game.js';
 import { unlockAudio } from './audio.js';
-import { updateFx, drawFx } from './fx.js';
+import { updateFx, drawFx, clearFx } from './fx.js';
 import { loadLocal, connectRemote } from './save.js';
 import { refreshBoard } from './orders.js';
 import title from './scenes/title.js';
@@ -77,6 +77,7 @@ addEventListener('keyup', e => {
 });
 
 G.pointer = { x: W / 2, y: H / 2, down: false };
+G.onSceneChange = clearFx;
 
 let last = performance.now();
 function frame(now) {

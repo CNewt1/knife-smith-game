@@ -1,5 +1,5 @@
 import { G, W, H, go, mount, money } from '../game.js';
-import { wall, floor } from '../draw.js';
+import { scene, floor, vignette } from '../draw.js';
 import { sparks } from '../fx.js';
 import { newDesign, defaultCraft, drawKnife, fitScale } from '../knife.js';
 import { resetSave } from '../save.js';
@@ -46,8 +46,8 @@ export default {
     if (Math.random() < dt * 3) sparks(W / 2 + (Math.random() - 0.5) * 300, 620, 6, { max: 300 });
   },
   draw(ctx) {
-    wall(ctx, 0.9 + 0.1 * Math.sin(t * 3), W / 2, 500);
-    floor(ctx, 690);
+    scene(ctx, { glow: 0.9 + 0.1 * Math.sin(t * 3), lx: W / 2, ly: 470, col: [255, 130, 50] });
+    floor(ctx, 690, W / 2, 0.9, [255, 130, 50]);
     ctx.textAlign = 'center';
     ctx.font = '64px "Archivo Black", sans-serif';
     ctx.lineWidth = 10;
@@ -59,8 +59,11 @@ export default {
     g.addColorStop(0.5, '#ffb04a');
     g.addColorStop(1, '#e2541a');
     ctx.fillStyle = g;
+    ctx.shadowColor = 'rgba(255,120,30,0.8)';
+    ctx.shadowBlur = 30;
     ctx.fillText('EMBER', W / 2, 190);
     ctx.fillText('& EDGE', W / 2, 256);
+    ctx.shadowBlur = 0;
     ctx.font = '600 17px Archivo, sans-serif';
     ctx.fillStyle = '#d9c4b0';
     ctx.fillText('A bladesmithing game', W / 2, 292);
@@ -84,5 +87,6 @@ export default {
     ctx.fillStyle = sh;
     ctx.fillRect(X, Y - 60, d.L * ppcm, 120);
     ctx.restore();
+    vignette(ctx, 0.5);
   },
 };

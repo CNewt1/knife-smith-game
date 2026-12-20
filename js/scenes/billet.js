@@ -1,5 +1,5 @@
 import { G, W, H, mount, clamp, lerp, toast } from '../game.js';
-import { wall, floor, caption, counter, heatColor, rgb, meter, hint, tongs } from '../draw.js';
+import { scene, floor, caption, counter, heatColor, rgb, meter, hint, tongs, bevelBox, chrome, rivet, hotMetal, vignette } from '../draw.js';
 import { sparks, shake, popText, smoke } from '../fx.js';
 import { sfx } from '../audio.js';
 import { drawStageBar, nextStage, addFlaw } from '../job.js';
@@ -119,68 +119,54 @@ export default {
     if (temp > 900 && Math.random() < dt * 4) smoke(BX + (Math.random() - 0.5) * BW, BY - 40, 1, '120,90,70');
   },
   draw(ctx) {
-    wall(ctx, 0.6 + (temp - 600) / 1200, BX, BY);
-    floor(ctx, 690);
-    const top = 160;
-    const platY = lerp(BY - 260, BY - 52 + squash * 14, pressT > 0 ? Math.sin((1 - pressT / 0.45) * Math.PI) : 0);
-    ctx.fillStyle = '#8a7a70';
-    ctx.fillRect(BX - 14, 0, 28, platY - 50);
-    const pg = ctx.createLinearGradient(0, platY - 50, 0, platY);
-    pg.addColorStop(0, '#4a4c52');
-    pg.addColorStop(1, '#2a2b2f');
-    ctx.fillStyle = pg;
-    ctx.fillRect(BX - 190, platY - 50, 380, 50);
-    ctx.fillStyle = '#7a7d84';
-    ctx.fillRect(BX - 190, platY - 50, 380, 4);
-    ctx.fillStyle = '#3b3d42';
-    ctx.fillRect(BX - 210, BY + 20, 420, 40);
-    ctx.fillStyle = '#26272b';
-    ctx.fillRect(BX - 230, BY + 60, 460, 30);
-    ctx.fillRect(BX - 200, top, 16, BY + 20 - top);
-    ctx.fillRect(BX + 184, top, 16, BY + 20 - top);
+    const curT = heating ? lerp(temp, 1180, heatT / heatTime()) : temp;
+    const hc = heatColor(curT);
+    const glowK = clamp((curT - 600) / 600, 0, 1);
+    scene(ctx, { glow: 0.3 + glowK, lx: BX, ly: BY, col: hc.map(v => v | 0) });
+    floor(ctx, 700, BX, 0.3 + glowK, hc.map(v => v | 0));
+    const platY = lerp(BY - 220, BY - 52 + squash * 14, pressT > 0 ? Math.sin((1 - pressT / 0.45) * Math.PI) : 0);
+    chrome(ctx, BX - 222, 200, 18, BY + 40 - 200, [90, 92, 98]);
+    chrome(ctx, BX + 204, 200, 18, BY + 40 - 200, [90, 92, 98]);
+    bevelBox(ctx, BX - 240, 172, 480, 44, [74, 76, 82], 5);
+    for (let i = 0; i < 8; i++) rivet(ctx, BX - 220 + i * 63, 194, 3.5);
+    chrome(ctx, BX - 26, 214, 52, platY - 264, [168, 122, 92]);
+    chrome(ctx, BX - 34, 214, 68, 16, [120, 122, 128], false);
+    bevelBox(ctx, BX - 200, platY - 52, 400, 40, [70, 72, 78], 4);
+    bevelBox(ctx, BX - 186, platY - 14, 372, 14, [104, 106, 112], 2, { shadow: false });
+    bevelBox(ctx, BX - 230, BY + 22, 460, 22, [104, 106, 112], 3);
+    bevelBox(ctx, BX - 250, BY + 44, 500, 56, [56, 58, 64], 5);
+    for (let i = 0; i < 6; i++) rivet(ctx, BX - 220 + i * 88, BY + 72, 4);
+    bevelBox(ctx, BX - 236, BY + 100, 40, 100, [44, 46, 50], 3);
+    bevelBox(ctx, BX + 196, BY + 100, 40, 100, [44, 46, 50], 3);
 
     const j = G.job;
     const L = j.craft.layers;
     const hb = 74 * (1 - squash * 0.35);
     const bw = BW * (1 + squash * 0.12);
-    const x0 = BX - bw / 2, y0 = BY + 20 - hb;
-    const hc = heatColor(heating ? lerp(temp, 1180, heatT / heatTime()) : temp);
-    const vis = Math.min(L, 60);
-    const sh = hb / vis;
     const off = heating ? -Math.sin(Math.min(1, heatT / heatTime()) * Math.PI) * 420 : 0;
-    for (let i = 0; i < vis; i++) {
-      const bright = i % 2 === 0;
-      const base = bright ? [215, 215, 220] : [70, 70, 74];
-      const k = clamp((temp - 500) / 500, 0, 1);
-      const c = [lerp(base[0], hc[0], k * 0.85), lerp(base[1], hc[1], k * 0.85), lerp(base[2], hc[2], k * 0.85)];
-      ctx.fillStyle = rgb(c);
-      ctx.fillRect(x0 + off, y0 + i * sh, bw, Math.ceil(sh));
-    }
-    if (temp > 700) {
+    const x0 = BX - bw / 2 + off, y0 = BY + 22 - hb;
+    tongs(ctx, x0 + 4, y0 + hb / 2, -1, 130);
+    hotMetal(ctx, () => { ctx.beginPath(); ctx.roundRect(x0, y0, bw, hb, 6); }, curT, x0, y0, x0 + bw, y0 + hb, { layers: Math.min(L, 64), seed: folds });
+    if (flash > 0) {
       ctx.save();
-      ctx.shadowColor = rgb(hc);
-      ctx.shadowBlur = 30 * clamp((temp - 700) / 400, 0, 1);
-      ctx.strokeStyle = rgb(hc, 0.6);
-      ctx.strokeRect(x0 + off, y0, bw, hb);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,190,120,${flash * 0.22})`;
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
-    tongs(ctx, x0 + off, y0 + hb / 2, -1, 120);
-    if (flash > 0) {
-      ctx.fillStyle = `rgba(255,220,160,${flash * 0.25})`;
-      ctx.fillRect(0, 0, W, H);
-    }
+    vignette(ctx, 0.6);
 
     caption(ctx, folds === 0 ? 'Weld the stack' : 'Fold it, crush it', heating ? 'Reheating...' : temp < 860 ? 'Too cold to weld!' : `Fold ${folds}/${maxFolds}`, temp < 860 ? '#ff5a4a' : '#ffc163', 100);
-    meter(ctx, 70, 200, 400, 20, 0.5 + 0.5 * Math.sin(needle), [
+    meter(ctx, 90, 250, 360, 20, 0.5 + 0.5 * Math.sin(needle), [
       { a: 0.5 - green() - 0.13, b: 0.5 + green() + 0.13, col: '#7a5a20' },
       { a: 0.5 - green(), b: 0.5 + green(), col: '#3f8a3a' },
     ], '#ffffff');
     ctx.font = '600 14px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#cbb6a5';
-    ctx.fillText('Weld pressure', W / 2, 244);
-    meter(ctx, 492, 260, 18, 260, clamp((temp - 500) / 700, 0, 1), [{ a: (860 - 500) / 700, b: 1, col: '#6b3a14' }], rgb(hc), true);
-    ctx.fillText(`${Math.round(temp)}\u00B0`, 500, 545);
+    ctx.fillText('Weld pressure', W / 2, 294);
+    meter(ctx, 508, 260, 16, 260, clamp((temp - 500) / 700, 0, 1), [{ a: (860 - 500) / 700, b: 1, col: '#6b3a14' }], rgb(hc), true);
+    ctx.fillText(`${Math.round(temp)}\u00B0`, 512, 545);
     counter(ctx, L, 'Layers', 770);
     drawStageBar(ctx);
     if (!heating && pressT === 0 && folds < maxFolds) hint(ctx, 'Tap when the needle is in the green', 830);

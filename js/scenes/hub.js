@@ -1,5 +1,5 @@
 import { G, W, go, mount, money, esc, toast, modal } from '../game.js';
-import { wall, floor, anvil, window_ } from '../draw.js';
+import { scene, floor, anvil, furnace, woodPlank, rivet } from '../draw.js';
 import { sparks, smoke } from '../fx.js';
 import { sfx } from '../audio.js';
 import { STEELS, PATTERNS, HANDLES, METALS, FINISHES, UPGRADES, SHOWCASE_SLOTS, STAT_NAMES, CUSTOMERS } from '../data.js';
@@ -241,43 +241,32 @@ export default {
   },
   draw(ctx) {
     const s = G.save;
-    wall(ctx, 0.8 + 0.15 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 7), 120, 230);
-    floor(ctx, 290);
-    ctx.fillStyle = '#2a2220';
-    ctx.fillRect(50, 150, 140, 110);
-    const fg = ctx.createRadialGradient(120, 225, 5, 120, 225, 70);
-    fg.addColorStop(0, `rgba(255,${200 + 40 * Math.sin(t * 5) | 0},120,1)`);
-    fg.addColorStop(0.5, 'rgba(255,110,20,0.9)');
-    fg.addColorStop(1, 'rgba(120,30,0,0)');
-    ctx.fillStyle = fg;
-    ctx.beginPath();
-    ctx.ellipse(120, 228, 56, 28, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#3a302c';
-    ctx.fillRect(40, 140, 160, 14);
-    ctx.fillRect(100, 60, 40, 80);
-    window_(ctx, 420, 70, 90, 110);
-    anvil(ctx, 300, 255, 130);
-
+    const flick = 0.85 + 0.1 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 7);
+    scene(ctx, { glow: flick, lx: 120, ly: 240, col: [255, 120, 40], windowAt: [440, 80, 72, 96] });
+    floor(ctx, 300, 200, flick, [255, 120, 40]);
+    furnace(ctx, 30, 190, 170, 80, 1050 + 60 * Math.sin(t * 3), t, { flames: s.up.forge === 0 ? 'orange' : 'blue', power: 0.6 });
+    anvil(ctx, 300, 262, 110);
+    woodPlank(ctx, 222, 52, 196, 148, [70, 44, 30]);
     const slots = SHOWCASE_SLOTS[s.up.wall];
     const shown = Math.min(slots, 6);
-    const bw = 170, bh = 26;
-    ctx.fillStyle = '#3a2418';
-    for (let i = 0; i < Math.min(3, Math.ceil(shown / 2)); i++) {
-      ctx.fillRect(225, 60 + i * 56 + bh, bw, 5);
+    for (let i = 0; i < 3; i++) {
+      for (let c = 0; c < 2; c++) {
+        rivet(ctx, 236 + c * 86 + 6, 60 + i * 46 + 30, 2.5);
+        rivet(ctx, 236 + c * 86 + 70, 60 + i * 46 + 30, 2.5);
+      }
     }
     s.showcase.slice(0, shown).forEach((rec, i) => {
       const col = i % 2, row = Math.floor(i / 2);
       const d = rec.d;
-      const ppcm = fitScale(d, 80, 26);
+      const ppcm = fitScale(d, 76, 24);
       const kw = (d.L + d.hl) * ppcm;
-      drawKnife(ctx, d, rec.craft, 230 + col * 86 + (80 - kw) / 2 + d.hl * ppcm, 60 + row * 56 + 14, ppcm);
+      drawKnife(ctx, d, rec.craft, 236 + col * 86 + (80 - kw) / 2 + d.hl * ppcm, 60 + row * 46 + 22, ppcm);
     });
     if (!s.showcase.length) {
       ctx.font = '600 13px Archivo, sans-serif';
-      ctx.fillStyle = 'rgba(255,220,190,0.4)';
+      ctx.fillStyle = 'rgba(255,220,190,0.55)';
       ctx.textAlign = 'center';
-      ctx.fillText('Display wall', 310, 96);
+      ctx.fillText('Display wall', 320, 130);
     }
   },
 };
