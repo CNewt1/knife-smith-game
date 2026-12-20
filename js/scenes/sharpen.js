@@ -1,121 +1,189 @@
-import { G, W, H, mount, clamp, lerp } from '../game.js';
-import { wall, floor, caption, counter, hint, roundRect, rgb } from '../draw.js';
+import { G, W, clamp, lerp } from '../game.js';
+import { wall, floor, caption, counter, hint, roundRect } from '../draw.js';
 import { sparks, popText } from '../fx.js';
 import { sfx } from '../audio.js';
 import { drawStageBar, nextStage } from '../job.js';
-import { drawKnife, drawBlade, drawTang, profile, geometry } from '../knife.js';
+import { drawBlade, drawTang, profile, geometry } from '../knife.js';
 
-const SY = 620;
-let side, prog, inBand, total, angle, drift, holding, lastX, lastY, offY, bx, ppcm, target, band, flipT, done, d, strokeDir;
+const SY = 640, LANE_Y = 330, HIT_X = 110, SPEED = 320, LEAD = 2;
+const ROUNDS = [
+  { label: 'Raise a burr', sub: 'Side one', bpm: 88, bars: 3 },
+  { label: 'Flip it over', sub: 'Side two', bpm: 100, bars: 3 },
+  { label: 'Finishing strokes', sub: 'Light and quick', bpm: 116, bars: 2 },
+];
+const BARS = [[1, 1, 1, 1], [1, 0, 1, 1], [1, 1, 0, 1], [1, 1, 1, 0.5], [1, 0.5, 1, 1]];
+
+let notes, sections, t, score, combo, best, scratches, ppcm, d, sweep, side, done, endAt;
+
+function windows() {
+  const k = [1, 1.2, 1.45][G.save.up.stones];
+  return { perfect: 0.06 * k, good: 0.13 * k };
+}
+
+function buildChart() {
+  notes = [];
+  sections = [];
+  let time = LEAD;
+  ROUNDS.forEach((r, ri) => {
+    const beat = 60 / r.bpm;
+    sections.push({ at: time - 1.2, ri });
+    for (let b = 0; b < r.bars; b++) {
+      const bar = b === 0 ? [1, 1, 1, 1] : BARS[(b * 3 + ri * 2) % BARS.length];
+      bar.forEach((v, i) => {
+        const at = time + i * beat;
+        if (v === 1) notes.push({ at, ri });
+        if (v === 0.5) { notes.push({ at, ri }); notes.push({ at: at + beat / 2, ri }); }
+      });
+      time += beat * 4;
+    }
+    time += 2;
+  });
+  endAt = time - 1;
+}
+
+function currentRound() {
+  let ri = 0;
+  for (const s of sections) if (t >= s.at) ri = s.ri;
+  return ri;
+}
+
+function hit() {
+  if (done) return;
+  const w = windows();
+  let bestN = null, bd = Infinity;
+  for (const n of notes) {
+    if (n.res) continue;
+    const dt = Math.abs(n.at - t);
+    if (dt < bd) { bd = dt; bestN = n; }
+  }
+  if (!bestN || bd > w.good * 1.6) {
+    scratches++;
+    combo = 0;
+    sfx.thud(0.3);
+    popText(W / 2, SY - 90, 'Scratch', '#ff8a2a', 20);
+    return;
+  }
+  if (bd <= w.perfect) {
+    bestN.res = 'perfect';
+    score += 1;
+    combo++;
+    popText(HIT_X, LANE_Y - 40, combo > 4 ? `Perfect x${combo}` : 'Perfect', '#8be07a', 22);
+    sparks(W / 2, SY - 6, 10, { col: 'rgba(210,235,255,0.95)', max: 260, life: 0.45, g: 300 });
+  } else if (bd <= w.good) {
+    bestN.res = 'good';
+    score += 0.6;
+    combo++;
+    popText(HIT_X, LANE_Y - 40, 'Good', '#ffc163', 20);
+    sparks(W / 2, SY - 6, 4, { col: 'rgba(210,235,255,0.8)', max: 180, life: 0.35, g: 300 });
+  } else {
+    bestN.res = 'miss';
+    combo = 0;
+    popText(HIT_X, LANE_Y - 40, 'Late', '#ff5a4a', 20);
+    return;
+  }
+  best = Math.max(best, combo);
+  sweep = { t: 0, dir: sweep ? -sweep.dir : 1 };
+  sfx.scrape();
+  sfx.scrape();
+}
 
 function finish() {
   done = true;
-  const acc = total > 0 ? inBand / total : 0.5;
-  const cap = [0.86, 0.94, 1][G.save.up.stones];
-  G.job.craft.q.sharpen = clamp(acc * cap, 0.1, 1);
+  const acc = clamp((score - scratches * 0.25) / notes.length, 0, 1);
+  const cap = [0.88, 0.95, 1][G.save.up.stones];
+  G.job.craft.q.sharpen = clamp(acc * cap + 0.05, 0.1, 1);
   sfx.good();
-  popText(W / 2, 280, acc > 0.85 ? 'Hair-popping sharp' : acc > 0.6 ? 'Nice and keen' : 'Sharp enough', '#8be07a', 28);
-  setTimeout(nextStage, 1000);
+  popText(W / 2, 260, acc > 0.85 ? 'Hair-popping sharp' : acc > 0.6 ? 'Nice and keen' : 'Sharp enough', '#8be07a', 28);
+  setTimeout(nextStage, 1200);
 }
 
 export default {
   enter() {
     d = G.job.d;
     const geo = geometry(d);
-    ppcm = Math.min(300 / d.L, 120 / (geo.hmax + 1), 16);
+    ppcm = Math.min(300 / d.L, 110 / (geo.hmax + 1), 16);
+    t = 0;
+    score = 0;
+    combo = 0;
+    best = 0;
+    scratches = 0;
+    sweep = null;
     side = 0;
-    prog = 0;
-    inBand = 0;
-    total = 0;
-    drift = 0;
-    angle = 0;
-    holding = false;
-    offY = 0;
-    flipT = 0;
     done = false;
-    bx = W / 2 - d.L * ppcm / 2;
-    target = { flat: 17, hollow: 15, convex: 21, scandi: 12, chisel: 20 }[d.grind] || 17;
-    band = [3, 4.5, 7][G.save.up.stones];
+    buildChart();
   },
   down(x, y) {
-    if (done || flipT > 0) return;
-    holding = true;
-    lastX = x;
-    lastY = y;
+    if (y < 880) hit();
   },
-  move(x, y) {
-    if (!holding || done || flipT > 0) return;
-    const dx = x - lastX;
-    offY += (y - lastY);
-    offY = clamp(offY, -200, 200);
-    lastX = x;
-    lastY = y;
-    bx = clamp(bx + dx, 40 - d.L * ppcm * 0.6, W - 40 - d.L * ppcm * 0.4);
-    const ad = Math.abs(dx);
-    total += ad;
-    const err = angle - target;
-    if (Math.abs(err) <= band) {
-      inBand += ad;
-      prog += ad / 2200;
-      if (ad > 3 && Math.random() < 0.25) sfx.scrape();
-      if (ad > 6 && Math.random() < 0.3) sparks(W / 2 + (Math.random() - 0.5) * 140, SY - 6, 2, { col: 'rgba(200,230,255,0.9)', max: 140, life: 0.4, g: 200 });
-    } else if (err > 0) {
-      prog = Math.max(0, prog - ad / 9000);
-    }
-    if (prog >= 1) {
-      prog = 0;
-      if (side === 0) {
-        side = 1;
-        flipT = 0.7;
-        holding = false;
-        sfx.whoosh();
-        popText(W / 2, 280, 'Flip it over', '#6fd6e8', 26);
-      } else {
-        prog = 1;
-        holding = false;
-        finish();
-      }
-    }
-  },
-  up() {
-    holding = false;
+  key(e) {
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) hit(); }
   },
   update(dt) {
-    drift += dt;
-    const amp = [7, 4.5, 1.5][G.save.up.stones];
-    const wob = Math.sin(drift * 1.3) * amp * 0.6 + Math.sin(drift * 3.1 + 1) * amp * 0.4;
-    angle = clamp(target + wob - offY * 0.09, 0, 45);
-    if (flipT > 0) flipT = Math.max(0, flipT - dt);
+    if (done) return;
+    const prev = t;
+    t += dt;
+    const w = windows();
+    for (const n of notes) {
+      if (!n.res && t - n.at > w.good) {
+        n.res = 'miss';
+        combo = 0;
+        popText(HIT_X, LANE_Y - 40, 'Miss', '#ff5a4a', 20);
+      }
+      if (prev < n.at && t >= n.at) sfx.click();
+    }
+    const ri = currentRound();
+    if (ri !== side) side = ri;
+    if (sweep) {
+      sweep.t += dt * 4;
+      if (sweep.t >= 1) sweep.t = 1;
+    }
+    if (t >= endAt) finish();
   },
   draw(ctx) {
     wall(ctx, 0.25, W / 2, 500);
-    floor(ctx, 700);
+    floor(ctx, 720);
+    const ri = currentRound();
+    const r = ROUNDS[ri];
+
     ctx.fillStyle = '#4a3020';
     roundRect(ctx, W / 2 - 200, SY + 10, 400, 40, 6);
     ctx.fill();
+    const fine = ri === 2;
     const sg = ctx.createLinearGradient(0, SY - 10, 0, SY + 14);
-    sg.addColorStop(0, side ? '#c8c2b8' : '#b65a3a');
-    sg.addColorStop(1, side ? '#8e877c' : '#7a3a24');
+    sg.addColorStop(0, fine ? '#d8d2c8' : '#b65a3a');
+    sg.addColorStop(1, fine ? '#9a948a' : '#7a3a24');
     ctx.fillStyle = sg;
     roundRect(ctx, W / 2 - 170, SY - 10, 340, 26, 4);
     ctx.fill();
+
     const p = profile(d, 8);
     const by = SY - 10 + p.bot[Math.floor(p.n / 2)] * ppcm;
+    const span = 120;
+    let off = 0;
+    if (sweep) {
+      const e = sweep.t < 1 ? Math.sin(sweep.t * Math.PI / 2) : 1;
+      off = lerp(-span, span, sweep.dir > 0 ? e : 1 - e);
+    }
+    const bx = W / 2 - d.L * ppcm / 2 + off;
     ctx.save();
-    if (flipT > 0) {
+    const flipping = sections.find(s => s.ri > 0 && t > s.at && t < s.at + 0.6);
+    if (flipping) {
+      const k = (t - flipping.at) / 0.6;
       ctx.translate(0, by);
-      ctx.scale(1, Math.cos((1 - flipT / 0.7) * Math.PI));
+      ctx.scale(1, Math.cos(k * Math.PI));
       ctx.translate(0, -by);
     }
     drawTang(ctx, d, bx, by, ppcm, '#5a5c60');
     drawBlade(ctx, d, G.job.craft, bx, by, ppcm, 'final');
     ctx.restore();
-    const sharpK = (side + prog) / 2;
+
+    const done_ = notes.filter(n => n.res === 'perfect' || n.res === 'good').length;
+    const sharpK = done_ / notes.length;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 12 * sharpK; i++) {
-      const t = (i * 0.618 + G.time * 0.2) % 1;
-      const fi = Math.floor(t * (p.n - 1));
+    for (let i = 0; i < 14 * sharpK; i++) {
+      const tt = (i * 0.618 + G.time * 0.2) % 1;
+      const fi = Math.floor(tt * (p.n - 1));
       const x = bx + p.xs[fi] * ppcm, y = by - p.bot[fi] * ppcm;
       const a = 0.5 + 0.5 * Math.sin(G.time * 8 + i);
       ctx.fillStyle = `rgba(255,255,255,${a * 0.8})`;
@@ -124,40 +192,36 @@ export default {
     }
     ctx.restore();
 
-    const gx = W / 2, gy = 330, R = 110;
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.arc(gx, gy, R + 10, Math.PI, Math.PI * 1.5);
-    ctx.closePath();
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    roundRect(ctx, 20, LANE_Y - 34, W - 40, 68, 34);
     ctx.fill();
-    const toA = a => Math.PI + (a / 45) * (Math.PI / 2);
-    ctx.fillStyle = 'rgba(80,180,80,0.55)';
+    const w = windows();
+    ctx.fillStyle = 'rgba(139,224,122,0.18)';
+    ctx.fillRect(HIT_X - w.good * SPEED, LANE_Y - 30, w.good * SPEED * 2, 60);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.arc(gx, gy, R, toA(target - band), toA(target + band));
-    ctx.closePath();
-    ctx.fill();
-    const a = toA(angle);
-    const ok = Math.abs(angle - target) <= band;
-    ctx.strokeStyle = ok ? '#8be07a' : '#ff8a2a';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.lineTo(gx + Math.cos(a) * R, gy + Math.sin(a) * R);
+    ctx.arc(HIT_X, LANE_Y, 24, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#c8c2b8';
-    ctx.fillRect(gx - R - 10, gy, R + 40, 8);
-    ctx.font = '600 14px Archivo, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#e9d6c4';
-    ctx.fillText(`${Math.round(angle)}\u00B0`, gx + 14, gy - 8);
-    ctx.fillStyle = '#cbb6a5';
-    ctx.fillText(`target ${target}\u00B0`, gx + 14, gy + 26);
+    const beat = 60 / r.bpm;
+    const pulse = 1 - ((t - LEAD) / beat % 1 + 1) % 1;
+    ctx.strokeStyle = `rgba(255,193,99,${pulse * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(HIT_X, LANE_Y, 24 + pulse * 8, 0, Math.PI * 2);
+    ctx.stroke();
+    for (const n of notes) {
+      const x = HIT_X + (n.at - t) * SPEED;
+      if (x < 20 || x > W - 20) continue;
+      if (n.res === 'perfect' || n.res === 'good') continue;
+      ctx.fillStyle = n.res === 'miss' ? 'rgba(255,90,74,0.5)' : n.ri === 2 ? '#e9f4ff' : n.ri === 1 ? '#6fd6e8' : '#ffc163';
+      ctx.beginPath();
+      ctx.arc(x, LANE_Y, n.ri === 2 ? 13 : 17, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    caption(ctx, side ? 'Second side' : 'Sharpen the edge', 'Hold the angle steady', '#6fd6e8', 100);
-    counter(ctx, `${Math.round(sharpK * 100)}%`, side ? 'Side 2' : 'Side 1', 820);
-    if (total < 50) hint(ctx, 'Stroke side to side. Move up or down to fix the angle.', 740);
+    caption(ctx, r.label, r.sub, ri === 0 ? '#ffc163' : ri === 1 ? '#6fd6e8' : '#e9f4ff', 100);
+    counter(ctx, combo > 1 ? `x${combo}` : `${Math.round(sharpK * 100)}%`, combo > 1 ? 'Combo' : 'Edge honed', 830);
+    if (t < LEAD + 1.5) hint(ctx, 'Tap as each note hits the circle', 420);
     drawStageBar(ctx);
   },
 };
